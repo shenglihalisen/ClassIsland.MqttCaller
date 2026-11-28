@@ -75,6 +75,10 @@
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="弹窗显示时长（秒）" VerticalAlignment="Center" />
                         <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DisplaySecondsBox" Value="15" Minimum="3" Maximum="300" FormatString="0" />
                     </Grid>
+
+                    <CheckBox x:Name="AckCheck" Content="收到消息后回执给发话端" IsChecked="True" />
+                    <TextBox x:Name="AckTopicBox" Watermark="回执主题（留空则自动为 主题_ack）" />
+                    <TextBlock x:Name="AckHint" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

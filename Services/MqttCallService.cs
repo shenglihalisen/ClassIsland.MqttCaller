@@ -116,11 +116,15 @@ public class MqttCallService : IAsyncDisposable
         }
     }
 
-    private Task OnMessageReceivedAsync(MqttApplicationMessageReceivedEventArgs e)
+    private async Task OnMessageReceivedAsync(MqttApplicationMessageReceivedEventArgs e)
     {
         var raw = Encoding.UTF8.GetString(e.ApplicationMessage.PayloadSegment);
         var msg = CallMessageParser.Parse(raw);
         _logger.LogInformation("[MqttCaller] Received: {Content}", msg.Content);
+
+        // Receipt first: the sender should learn about delivery even if the
+        // popup later fails to render.
+        await PublishAckAsync(msg);
 
         // UI work must run on the Avalonia UI thread.
         Dispatcher.UIThread.Post(() =>
@@ -130,7 +134,40 @@ public class MqttCallService : IAsyncDisposable
             else
                 _popup.Show(msg, 0);
         });
-        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Publish a receipt on the ack topic so the sender knows this device
+    /// received the call: {"ack":true,"content":"...","ts":...,"source":"PC-NAME"}.
+    /// </summary>
+    private async Task PublishAckAsync(CallMessage msg)
+    {
+        if (!_settings.AckEnabled) return;
+        if (_client is not { IsConnected: true }) return;
+
+        try
+        {
+            var payload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                ack = true,
+                content = msg.Content,
+                ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
+                source = Environment.MachineName
+            });
+
+            var message = new MqttApplicationMessageBuilder()
+                .WithTopic(_settings.FullAckTopic)
+                .WithPayload(payload)
+                .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
+                .Build();
+
+            await _client.PublishAsync(message);
+            _logger.LogInformation("[MqttCaller] Ack sent → {Topic}", _settings.FullAckTopic);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[MqttCaller] Failed to publish ack");
+        }
     }
 
     /// <summary>

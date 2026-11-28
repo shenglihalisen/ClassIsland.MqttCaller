@@ -105,6 +105,26 @@ public class PluginSettings : INotifyPropertyChanged
         set => SetProperty(ref _cornerRadius, value);
     }
 
+    private bool _ackEnabled = true;
+    public bool AckEnabled
+    {
+        get => _ackEnabled;
+        set => SetProperty(ref _ackEnabled, value);
+    }
+
+    private string _ackTopic = "";
+    public string AckTopic
+    {
+        get => _ackTopic;
+        set => SetProperty(ref _ackTopic, value);
+    }
+
+    /// <summary>
+    /// Topic receipts are published to. Defaults to the call topic plus "_ack".
+    /// </summary>
+    public string FullAckTopic =>
+        string.IsNullOrWhiteSpace(AckTopic) ? FullTopic + "_ack" : AckTopic.Trim();
+
     /// <summary>
     /// Full MQTT topic in MixIO convention: user/project/topic.
     /// </summary>

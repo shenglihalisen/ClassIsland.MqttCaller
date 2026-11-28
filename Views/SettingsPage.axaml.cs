@@ -39,10 +39,14 @@ public partial class SettingsPage : SettingsPageBase
         DisplaySecondsBox.Value = _settings.DisplaySeconds;
         OpacityBox.Value = (decimal)_settings.Opacity;
         CornerRadiusBox.Value = _settings.CornerRadius;
+        AckCheck.IsChecked = _settings.AckEnabled;
+        AckTopicBox.Text = _settings.AckTopic;
         UpdateFullTopicHint();
         UpdateStatus();
 
         TopicBox.TextChanged += (_, _) => UpdateFullTopicHint();
+        if (AckTopicBox is not null)
+            AckTopicBox.TextChanged += (_, _) => UpdateFullTopicHint();
         UserBox.TextChanged += (_, _) => UpdateFullTopicHint();
         ProjectBox.TextChanged += (_, _) => UpdateFullTopicHint();
         _mqtt.StatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateStatus);
@@ -56,6 +60,15 @@ public partial class SettingsPage : SettingsPageBase
         FullTopicHint.Text = !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(project)
             ? $"完整主题：{user}/{project}/{topic}"
             : $"完整主题：{topic}（填写账号和项目名后自动拼接）";
+
+        if (AckHint is not null)
+        {
+            var callTopic = !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(project)
+                ? $"{user}/{project}/{topic}"
+                : topic;
+            var ack = AckTopicBox?.Text?.Trim() ?? "";
+            AckHint.Text = $"回执将发布到：{(ack.Length > 0 ? ack : callTopic + "_ack")}";
+        }
     }
 
     private void UpdateStatus() => StatusText.Text = _mqtt.Status;
@@ -74,6 +87,8 @@ public partial class SettingsPage : SettingsPageBase
         _settings.DisplaySeconds = Math.Clamp((int)(DisplaySecondsBox.Value ?? 15), 3, 300);
         _settings.Opacity = Math.Clamp((double)(OpacityBox.Value ?? 1m), 0.3, 1.0);
         _settings.CornerRadius = Math.Clamp((int)(CornerRadiusBox.Value ?? 18), 0, 32);
+        _settings.AckEnabled = AckCheck.IsChecked ?? true;
+        _settings.AckTopic = AckTopicBox.Text?.Trim() ?? "";
 
         var path = Path.Combine(_configFolder, "Settings.json");
         ConfigureFileHelper.SaveConfig(path, _settings);
