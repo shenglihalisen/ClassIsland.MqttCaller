@@ -68,12 +68,17 @@
                 <StackPanel Spacing="12">
                     <TextBlock Text="行为" FontWeight="SemiBold" FontSize="16" />
                     <CheckBox x:Name="SpeechCheck" Content="允许语音朗读" IsChecked="True" />
-                    <Grid ColumnDefinitions="Auto,200" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="12">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="默认朗读次数" VerticalAlignment="Center" />
-                        <NumericUpDown Grid.Row="0" Grid.Column="1" x:Name="RepeatBox" Value="1" Minimum="1" Maximum="10" FormatString="0" />
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="弹窗显示时长（秒）" VerticalAlignment="Center" />
-                        <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DisplaySecondsBox" Value="15" Minimum="3" Maximum="300" FormatString="0" />
+                    <Grid ColumnDefinitions="90,*,56" ColumnSpacing="10">
+                        <TextBlock Text="朗读次数" VerticalAlignment="Center" />
+                        <Slider Grid.Column="1" x:Name="RepeatSlider" Minimum="1" Maximum="10" Value="1" TickFrequency="1" IsSnapToTickEnabled="True" />
+                        <TextBlock Grid.Column="2" x:Name="RepeatValue" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.8" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="90,*,56" ColumnSpacing="10">
+                        <TextBlock Text="显示时长" VerticalAlignment="Center" />
+                        <Slider Grid.Column="1" x:Name="DurationSlider" Minimum="3" Maximum="180" Value="15" TickFrequency="1" IsSnapToTickEnabled="True" />
+                        <TextBlock Grid.Column="2" x:Name="DurationValue" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.8" />
                     </Grid>
 
                     <CheckBox x:Name="AckCheck" Content="收到消息后回执给发话端" IsChecked="True" />
@@ -86,12 +91,34 @@
             <Border Classes="card" Padding="16">
                 <StackPanel Spacing="12">
                     <TextBlock Text="弹窗外观" FontWeight="SemiBold" FontSize="16" />
-                    <Grid ColumnDefinitions="Auto,200" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="12">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="不透明度（0.3–1）" VerticalAlignment="Center" />
-                        <NumericUpDown Grid.Row="0" Grid.Column="1" x:Name="OpacityBox" Value="1" Minimum="0.3" Maximum="1" Increment="0.05" FormatString="0.00" />
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="圆角（0–32）" VerticalAlignment="Center" />
-                        <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="CornerRadiusBox" Value="18" Minimum="0" Maximum="32" FormatString="0" />
+                    <!-- Live preview: dark backdrop so transparency is visible -->
+                    <Border Background="#3A3D42" CornerRadius="10" Padding="16">
+                        <Border x:Name="PreviewCard"
+                                CornerRadius="18"
+                                Padding="14"
+                                BorderThickness="1"
+                                BorderBrush="#40FFFFFF"
+                                Background="#FFFFFF">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="喊人通知" FontSize="11" Foreground="#6B7280" />
+                                <TextBlock Text="请张三到语文老师办公室"
+                                           FontSize="17" FontWeight="SemiBold" Foreground="#1A1C1E" />
+                                <Border Height="4" CornerRadius="2" Background="#2563EB" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+
+                    <Grid ColumnDefinitions="90,*,56" ColumnSpacing="10">
+                        <TextBlock Text="不透明度" VerticalAlignment="Center" />
+                        <Slider Grid.Column="1" x:Name="OpacitySlider" Minimum="0.3" Maximum="1" Value="1" TickFrequency="0.01" />
+                        <TextBlock Grid.Column="2" x:Name="OpacityValue" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.8" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="90,*,56" ColumnSpacing="10">
+                        <TextBlock Text="圆角" VerticalAlignment="Center" />
+                        <Slider Grid.Column="1" x:Name="CornerSlider" Minimum="0" Maximum="32" Value="18" TickFrequency="1" IsSnapToTickEnabled="True" />
+                        <TextBlock Grid.Column="2" x:Name="CornerValue" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.8" />
                     </Grid>
                 </StackPanel>
             </Border>

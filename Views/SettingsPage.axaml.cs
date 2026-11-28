@@ -35,14 +35,21 @@ public partial class SettingsPage : SettingsPageBase
         ProjectBox.Text = _settings.Project;
         TopicBox.Text = _settings.Topic;
         SpeechCheck.IsChecked = _settings.SpeechEnabled;
-        RepeatBox.Value = _settings.DefaultRepeat;
-        DisplaySecondsBox.Value = _settings.DisplaySeconds;
-        OpacityBox.Value = (decimal)_settings.Opacity;
-        CornerRadiusBox.Value = _settings.CornerRadius;
+        RepeatSlider.Value = Math.Clamp(_settings.DefaultRepeat, 1, 10);
+        DurationSlider.Value = Math.Clamp(_settings.DisplaySeconds, 3, 180);
+        OpacitySlider.Value = Math.Clamp(_settings.Opacity, 0.3, 1.0);
+        CornerSlider.Value = Math.Clamp(_settings.CornerRadius, 0, 32);
         AckCheck.IsChecked = _settings.AckEnabled;
         AckTopicBox.Text = _settings.AckTopic;
         UpdateFullTopicHint();
         UpdateStatus();
+
+        // Live preview: every slider move updates the sample card and its label.
+        OpacitySlider.ValueChanged += (_, _) => UpdatePreview();
+        CornerSlider.ValueChanged += (_, _) => UpdatePreview();
+        DurationSlider.ValueChanged += (_, _) => UpdatePreview();
+        RepeatSlider.ValueChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
 
         TopicBox.TextChanged += (_, _) => UpdateFullTopicHint();
         if (AckTopicBox is not null)
@@ -71,6 +78,29 @@ public partial class SettingsPage : SettingsPageBase
         }
     }
 
+    /// <summary>
+    /// Reflect the current slider values in the preview card and value labels.
+    /// Opacity is applied to the card background only, matching the real popup.
+    /// </summary>
+    private void UpdatePreview()
+    {
+        if (PreviewCard is null) return;
+
+        var op = Math.Clamp(OpacitySlider.Value, 0.3, 1.0);
+        var radius = Math.Clamp(CornerSlider.Value, 0, 32);
+
+        PreviewCard.Background = new Avalonia.Media.SolidColorBrush(
+            Avalonia.Media.Color.Parse("#FFFFFF"), op);
+        PreviewCard.BorderBrush = new Avalonia.Media.SolidColorBrush(
+            Avalonia.Media.Color.Parse("#FFFFFF"), op * 0.45);
+        PreviewCard.CornerRadius = new Avalonia.CornerRadius(radius);
+
+        OpacityValue.Text = $"{op:0.00}";
+        CornerValue.Text = $"{radius:0}";
+        DurationValue.Text = $"{(int)DurationSlider.Value} 秒";
+        RepeatValue.Text = $"{(int)RepeatSlider.Value} 次";
+    }
+
     private void UpdateStatus() => StatusText.Text = _mqtt.Status;
 
     private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
@@ -83,10 +113,10 @@ public partial class SettingsPage : SettingsPageBase
         _settings.Project = ProjectBox.Text?.Trim() ?? "";
         _settings.Topic = TopicBox.Text?.Trim() ?? "call";
         _settings.SpeechEnabled = SpeechCheck.IsChecked ?? true;
-        _settings.DefaultRepeat = Math.Clamp((int)(RepeatBox.Value ?? 1), 1, 10);
-        _settings.DisplaySeconds = Math.Clamp((int)(DisplaySecondsBox.Value ?? 15), 3, 300);
-        _settings.Opacity = Math.Clamp((double)(OpacityBox.Value ?? 1m), 0.3, 1.0);
-        _settings.CornerRadius = Math.Clamp((int)(CornerRadiusBox.Value ?? 18), 0, 32);
+        _settings.DefaultRepeat = Math.Clamp((int)RepeatSlider.Value, 1, 10);
+        _settings.DisplaySeconds = Math.Clamp((int)DurationSlider.Value, 3, 180);
+        _settings.Opacity = Math.Clamp(OpacitySlider.Value, 0.3, 1.0);
+        _settings.CornerRadius = Math.Clamp((int)CornerSlider.Value, 0, 32);
         _settings.AckEnabled = AckCheck.IsChecked ?? true;
         _settings.AckTopic = AckTopicBox.Text?.Trim() ?? "";
 
