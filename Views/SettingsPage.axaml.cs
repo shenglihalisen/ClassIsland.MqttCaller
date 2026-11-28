@@ -18,12 +18,14 @@ public partial class SettingsPage : SettingsPageBase
 {
     private readonly PluginSettings _settings;
     private readonly MqttCallService _mqtt;
+    private readonly ReceiveLog _receiveLog;
     private readonly string _configFolder;
 
-    public SettingsPage(PluginSettings settings, MqttCallService mqtt, PluginContext context)
+    public SettingsPage(PluginSettings settings, MqttCallService mqtt, PluginContext context, ReceiveLog receiveLog)
     {
         _settings = settings;
         _mqtt = mqtt;
+        _receiveLog = receiveLog;
         _configFolder = context.ConfigFolder;
         InitializeComponent();
 
@@ -43,6 +45,7 @@ public partial class SettingsPage : SettingsPageBase
         AckTopicBox.Text = _settings.AckTopic;
         UpdateFullTopicHint();
         UpdateStatus();
+        LoadReceiveLog();
 
         // Live preview: every slider move updates the sample card and its label.
         OpacitySlider.ValueChanged += (_, _) => UpdatePreview();
@@ -102,6 +105,19 @@ public partial class SettingsPage : SettingsPageBase
     }
 
     private void UpdateStatus() => StatusText.Text = _mqtt.Status;
+
+    /// <summary>Populate the local receive archive list.</summary>
+    private void LoadReceiveLog()
+    {
+        if (LogList is null) return;
+        var entries = _receiveLog.LoadRecent(20);
+        LogList.ItemsSource = entries;
+        LogSummary.Text = entries.Count == 0
+            ? "暂无记录。收到喊话后会自动存档到本地。"
+            : $"共 {_receiveLog.Count()} 条 · 存档位置：{_receiveLog.FilePath}";
+    }
+
+    private void RefreshLog_OnClick(object? sender, RoutedEventArgs e) => LoadReceiveLog();
 
     private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
     {

@@ -26,14 +26,18 @@ public class MqttCallService : IAsyncDisposable
 
     public event EventHandler<string>? StatusChanged;
 
+    private readonly ReceiveLog _receiveLog;
+
     public MqttCallService(
         ILogger<MqttCallService> logger,
         CallPopupService popup,
-        PluginSettings settings)
+        PluginSettings settings,
+        ReceiveLog receiveLog)
     {
         _logger = logger;
         _popup = popup;
         _settings = settings;
+        _receiveLog = receiveLog;
     }
 
     public async Task StartAsync()
@@ -121,6 +125,10 @@ public class MqttCallService : IAsyncDisposable
         var raw = Encoding.UTF8.GetString(e.ApplicationMessage.PayloadSegment);
         var msg = CallMessageParser.Parse(raw);
         _logger.LogInformation("[MqttCaller] Received: {Content}", msg.Content);
+
+        // Archive locally so history survives broker-side data loss.
+        var willSpeak = _settings.SpeechEnabled && msg.Speech;
+        _receiveLog.Append(msg, willSpeak, msg.Repeat);
 
         // Receipt first: the sender should learn about delivery even if the
         // popup later fails to render.

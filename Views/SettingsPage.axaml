@@ -123,6 +123,29 @@
                 </StackPanel>
             </Border>
 
+            <!-- Local receive archive (independent of broker-side history) -->
+            <Border Classes="card" Padding="16">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="接收记录" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="刷新" Click="RefreshLog_OnClick" />
+                    </Grid>
+                    <TextBlock x:Name="LogSummary" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="180">
+                        <ItemsControl x:Name="LogList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="104,*" Margin="0,3">
+                                        <TextBlock Text="{Binding Time}" FontSize="10" Opacity="0.6" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Content}" FontSize="12" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="SaveButton" Content="保存并重连" Classes="accent" Click="SaveButton_OnClick" />
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" Opacity="0.8" Text="未连接" />

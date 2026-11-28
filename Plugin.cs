@@ -35,6 +35,7 @@ public class Plugin : PluginBase
         // Windows SAPI speech (uses SpeakCompleted for accurate auto-close).
         services.AddSingleton<CallSpeechService>();
         services.AddSingleton<CallPopupService>();
+        services.AddSingleton(sp => new ReceiveLog(ctx.ConfigFolder));
         services.AddSingleton<MqttCallService>();
 
         // UI: settings page.
