@@ -31,18 +31,33 @@ public partial class CallPopupWindow : Window
         Loaded += OnLoaded;
     }
 
+    /// <summary>
+    /// Raised once the window has a real size, so the service can stack it
+    /// accurately instead of guessing its height.
+    /// </summary>
+    public event EventHandler? ReadyForLayout;
+
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         ApplyAppearance();
         PositionBelowMainWindow();
-        // Reposition after layout settles (bounds may change with SizeToContent).
-        Dispatcher.UIThread.Post(() =>
-        {
-            PositionBelowMainWindow();
-            SetupMarquee();
-        }, DispatcherPriority.Render);
-        // Re-measure after text layout settles (DesiredSize may be stale on first render).
         Dispatcher.UIThread.Post(SetupMarquee, DispatcherPriority.Background);
+
+        // Report the measured size so stacking uses real heights, not estimates.
+        Dispatcher.UIThread.Post(() => ReadyForLayout?.Invoke(this, EventArgs.Empty),
+            DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Close without running the countdown callback. Used when a popup is
+    /// evicted from the stack or the app exits.
+    /// </summary>
+    public void CloseSilently()
+    {
+        _countdownTimer?.Stop();
+        _marqueeTimer?.Stop();
+        _onClosed = null;
+        Close();
     }
 
     /// <summary>

@@ -4,28 +4,35 @@ using Microsoft.Extensions.Logging;
 namespace ClassIsland.MqttCaller.Services;
 
 /// <summary>
-/// speaks a message N times using Windows SAPI, with an accurate completion
-/// callback. ClassIsland's own ISpeechService has no completion event, so we
-/// use SAPI directly to guarantee "auto-close after speech finishes".
+/// Speaks messages using Windows SAPI. Calls are queued so that several
+/// announcements arriving at once are all read out instead of cutting each
+/// other off. ClassIsland's own ISpeechService has no completion event, which
+/// is why SAPI is used directly.
 /// </summary>
 public class CallSpeechService : IDisposable
 {
     private readonly ILogger<CallSpeechService> _logger;
     private readonly SpeechSynthesizer _synth;
+    private readonly Queue<Item> _queue = new();
+
     private int _remaining;
     private string _currentText = "";
-    private Action? _onAllDone;
+    private Action? _onCurrentDone;
+    private bool _busy;
+
+    private readonly record struct Item(string Text, int Times, Action? OnDone);
 
     public CallSpeechService(ILogger<CallSpeechService> logger)
     {
         _logger = logger;
         _synth = new SpeechSynthesizer();
-        _synth.SetOutputToDefaultAudioDevice();
+        try { _synth.SetOutputToDefaultAudioDevice(); } catch { /* no audio output */ }
         _synth.SpeakCompleted += OnSpeakCompleted;
     }
 
     /// <summary>
-    /// Speak text <paramref name="times"/> times, then invoke <paramref name="onDone"/>.
+    /// Queue text to be spoken <paramref name="times"/> times, then invoke
+    /// <paramref name="onDone"/>.
     /// </summary>
     public void Speak(string text, int times, Action? onDone)
     {
@@ -35,38 +42,68 @@ public class CallSpeechService : IDisposable
             return;
         }
 
-        Cancel();
-        _currentText = text;
-        _remaining = times;
-        _onAllDone = onDone;
-        _synth.SpeakAsync(text);
-        _logger.LogInformation("[MqttCaller] Speaking x{Times}: {Text}", times, text);
+        _queue.Enqueue(new Item(text, times, onDone));
+        _logger.LogInformation("[MqttCaller] Queued speech x{Times}: {Text} (queue={Count})",
+            times, text, _queue.Count);
+
+        if (!_busy) StartNext();
+    }
+
+    private void StartNext()
+    {
+        if (_queue.Count == 0)
+        {
+            _busy = false;
+            return;
+        }
+
+        var item = _queue.Dequeue();
+        _busy = true;
+        _currentText = item.Text;
+        _remaining = item.Times;
+        _onCurrentDone = item.OnDone;
+
+        try { _synth.SpeakAsync(item.Text); }
+        catch
+        {
+            // Synthesis unavailable: still honour the callback.
+            FinishCurrent();
+        }
     }
 
     private void OnSpeakCompleted(object? sender, SpeakCompletedEventArgs e)
     {
-        if (_remaining <= 0) return;
+        if (!_busy) return;
+
         _remaining--;
         if (_remaining > 0)
         {
-            _synth.SpeakAsync(_currentText);
+            try { _synth.SpeakAsync(_currentText); }
+            catch { FinishCurrent(); }
         }
         else
         {
-            var done = _onAllDone;
-            _onAllDone = null;
-            done?.Invoke();
+            FinishCurrent();
         }
     }
 
-    /// <summary>
-    /// Cancel any pending speech.
-    /// </summary>
+    private void FinishCurrent()
+    {
+        var done = _onCurrentDone;
+        _onCurrentDone = null;
+        _remaining = 0;
+        done?.Invoke();
+        StartNext();
+    }
+
+    /// <summary>Drop everything queued and stop the current utterance.</summary>
     public void Cancel()
     {
+        _queue.Clear();
+        _busy = false;
         _remaining = 0;
-        _onAllDone = null;
-        _synth.SpeakAsyncCancelAll();
+        _onCurrentDone = null;
+        try { _synth.SpeakAsyncCancelAll(); } catch { }
     }
 
     public void SetVolume(int volume) => _synth.Volume = Math.Clamp(volume, 0, 100);
