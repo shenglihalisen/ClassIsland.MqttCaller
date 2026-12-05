@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using System.Globalization;
+using Avalonia.Media;
 using ClassIsland.Core;
 using ClassIsland.MqttCaller.Models;
 
@@ -22,7 +24,15 @@ public partial class CallPopupWindow : Window
 
     // Marquee state
     private double _marqueeOffset;
+    /// <summary>Overflow below this many pixels is left alone (no jitter for rounding).</summary>
+    private const double MinMarqueeOverflow = 12;
+
+    /// <summary>Frames to hold at the end of the run before wrapping (30ms each).</summary>
+    private const int PauseFramesAtEnd = 40;
+
     private double _marqueeMax;
+    private int _marqueePauseFrames;
+    private double _lastLayoutWidth;
 
     public CallPopupWindow(PluginSettings settings)
     {
@@ -37,10 +47,22 @@ public partial class CallPopupWindow : Window
     /// </summary>
     public event EventHandler? ReadyForLayout;
 
+    /// <summary>
+    /// Recompute the scroll range only when the card width really changes.
+    /// </summary>
+    private void OnPopupSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (Math.Abs(e.NewSize.Width - _lastLayoutWidth) < 1) return;
+        _lastLayoutWidth = e.NewSize.Width;
+        Dispatcher.UIThread.Post(SetupMarquee, DispatcherPriority.Background);
+    }
+
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         ApplyAppearance();
         PositionBelowMainWindow();
+        _lastLayoutWidth = Width;
+        SizeChanged += OnPopupSizeChanged;
         Dispatcher.UIThread.Post(SetupMarquee, DispatcherPriority.Background);
 
         // Report the measured size so stacking uses real heights, not estimates.
@@ -117,31 +139,70 @@ public partial class CallPopupWindow : Window
     /// Start horizontal marquee only when the text is wider than its viewport.
     /// Slides left then right, pausing briefly at each end.
     /// </summary>
+    /// <summary>
+    /// One-way marquee: only scrolls when the text really overflows.
+    ///
+    /// Width used to be estimated from character counts; a few pixels of error
+    /// then produced a tiny scroll range, so the offset hit the end within 2-3
+    /// frames and reset — the text visibly jittered. Now the width is measured
+    /// with the control's own font, small overflows stay still, and the end of
+    /// the run pauses before wrapping.
+    /// </summary>
     private void SetupMarquee()
     {
         _marqueeTimer?.Stop();
+        _marqueeTimer = null;
         _marqueeOffset = 0;
+        _marqueePauseFrames = 0;
         MarqueeViewport.Offset = new Vector(0, 0);
 
-        // Estimate from character count - layout measurement is unreliable here
-        // (both DesiredSize and Bounds can equal the stretched viewport width).
         var s = ContentText.Text ?? "";
-        var textW = s.Sum(c => c > 0x7F ? 24.0 : 13.0);
+        if (s.Length == 0) return;
+
+        var textW = MeasureTextWidth(s);
         var viewW = MarqueeViewport.Bounds.Width;
-        if (viewW <= 1) viewW = 400;
+        if (viewW <= 1) viewW = Width > 0 ? Math.Max(200, Width - 80) : 400;
 
         _marqueeMax = Math.Max(0, textW - viewW);
-        if (_marqueeMax <= 2) return; // fits, no scrolling
+        if (_marqueeMax <= MinMarqueeOverflow) return; // fits (within rounding)
 
         _marqueeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _marqueeTimer.Tick += (_, _) =>
         {
-            // One-way loop: scroll to the end, then jump back to the start and continue.
-            _marqueeOffset += 1.5;
-            if (_marqueeOffset >= _marqueeMax) _marqueeOffset = 0;
+            if (_marqueeOffset >= _marqueeMax)
+            {
+                if (++_marqueePauseFrames < PauseFramesAtEnd) return;
+                _marqueeOffset = 0;
+                _marqueePauseFrames = 0;
+            }
+            else
+            {
+                _marqueeOffset += 1.5;
+                if (_marqueeOffset > _marqueeMax) _marqueeOffset = _marqueeMax;
+            }
             MarqueeViewport.Offset = new Vector(_marqueeOffset, 0);
         };
         _marqueeTimer.Start();
+    }
+
+    /// <summary>Measure the rendered text width with the control's own font.</summary>
+    private double MeasureTextWidth(string text)
+    {
+        try
+        {
+            var ft = new FormattedText(
+                text,
+                CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                new Typeface(ContentText.FontFamily, ContentText.FontStyle, ContentText.FontWeight),
+                ContentText.FontSize,
+                Brushes.Black);
+            return ft.Width;
+        }
+        catch
+        {
+            return text.Sum(c => c > 0x7F ? ContentText.FontSize : ContentText.FontSize * 0.55);
+        }
     }
 
     /// <summary>
