@@ -4,7 +4,7 @@ description: 通过 MQTT 接收喊人通知，从 ClassIsland 浮窗下方弹出
 entranceAssembly: "ClassIsland.MqttCaller.dll"
 url: https://github.com/shenglihalisen/ClassIsland.MqttCaller
 author: shenglihalisen
-version: 1.0.0.0
+version: 1.2.0.0
 apiVersion: 2.0.0.0
 icon: icon.png
 readme: README.md
